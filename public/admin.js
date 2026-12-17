@@ -18,15 +18,23 @@ async function load(){
 }
 async function run(fn){try{await fn();}catch(e){message(e.message);}}
 $('#login').onsubmit=e=>{e.preventDefault();run(async()=>{await api('login',{password:new FormData(e.target).get('password')});e.target.reset();await load();message('Sesión iniciada.');});};
-$('#inventory').onsubmit=e=>{e.preventDefault();run(async()=>{
- const f=new FormData(e.target);
- const lines=f.get('items').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).filter((x,i)=>!(i===0&&/^numero(?:[;:.\s]|$)/i.test(x)));
- const items=lines.map(line=>{
+const parseItems=value=>{
+ const lines=value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).filter((x,i)=>!(i===0&&/^numero(?:[;:.\s]|$)/i.test(x)));
+ return lines.map(line=>{
    const onlyNumber=line.match(/^(\d+)\s*$/),match=line.match(/^(\d+)\s*(?:[;:.\-]\s*|\s+)(.+)$/);
    if(onlyNumber)return {number:Number(onlyNumber[1]),label:'Premio nº '+onlyNumber[1]};
    if(!match)throw Error('Escribe cada premio como “1 Premio” o solo “1”.');
    return {number:Number(match[1]),label:match[2].trim()};
  });
+};
+const csvCell=value=>'"'+String(value).replaceAll('"','""')+'"';
+$('#download-template').onclick=e=>{e.preventDefault();run(async()=>{
+ const items=parseItems($('#inventory textarea').value);
+ const csv='\uFEFFnumero;descripcion\r\n'+items.map(item=>csvCell(item.number)+';'+csvCell(item.label)).join('\r\n');
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='premios.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),0);
+});};
+$('#inventory').onsubmit=e=>{e.preventDefault();run(async()=>{
+ const f=new FormData(e.target),items=parseItems(f.get('items'));
  await api('admin/items',{items,repeats:f.has('repeats')});await load();message('Premios y reglas guardados.');
 });};
 $('#people-form').onsubmit=e=>{e.preventDefault();run(async()=>{const textarea=e.currentTarget.elements.names;const names=textarea.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await api('admin/addPeople',{names});textarea.value='';await load();message(names.length+' persona(s) añadida(s).');});};
