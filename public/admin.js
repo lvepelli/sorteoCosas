@@ -18,7 +18,17 @@ async function load(){
 }
 async function run(fn){try{await fn();}catch(e){message(e.message);}}
 $('#login').onsubmit=e=>{e.preventDefault();run(async()=>{await api('login',{password:new FormData(e.target).get('password')});e.target.reset();await load();message('Sesión iniciada.');});};
-$('#inventory').onsubmit=e=>{e.preventDefault();run(async()=>{const f=new FormData(e.target);const lines=f.get('items').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).filter((x,i)=>!(i===0&&/^numero;/i.test(x)));const items=lines.map(line=>{const index=line.indexOf(';');if(index<1)throw Error('Usa número;descripción en cada línea.');return {number:Number(line.slice(0,index)),label:line.slice(index+1)};});await api('admin/items',{items,repeats:f.has('repeats')});await load();message('Premios y reglas guardados.');});};
+$('#inventory').onsubmit=e=>{e.preventDefault();run(async()=>{
+ const f=new FormData(e.target);
+ const lines=f.get('items').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).filter((x,i)=>!(i===0&&/^numero(?:[;:.\s]|$)/i.test(x)));
+ const items=lines.map(line=>{
+   const onlyNumber=line.match(/^(\d+)\s*$/),match=line.match(/^(\d+)\s*(?:[;:.\-]\s*|\s+)(.+)$/);
+   if(onlyNumber)return {number:Number(onlyNumber[1]),label:'Premio nº '+onlyNumber[1]};
+   if(!match)throw Error('Escribe cada premio como “1 Premio” o solo “1”.');
+   return {number:Number(match[1]),label:match[2].trim()};
+ });
+ await api('admin/items',{items,repeats:f.has('repeats')});await load();message('Premios y reglas guardados.');
+});};
 $('#people-form').onsubmit=e=>{e.preventDefault();run(async()=>{const textarea=e.currentTarget.elements.names;const names=textarea.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await api('admin/addPeople',{names});textarea.value='';await load();message(names.length+' persona(s) añadida(s).');});};
 $('#close').onclick=()=>{if(confirm('¿Cerrar las inscripciones? Ya no se podrán añadir personas ni cambiar premios.'))run(async()=>{await api('admin/close',{});await load();message('Inscripciones cerradas.');});};
 $('#start').onclick=()=>{if(confirm('¿Iniciar el sorteo definitivo? No se podrá repetir ni modificar el reparto.'))run(async()=>{await api('admin/start',{});await load();message('Sorteo iniciado. Abre la página pública para seguir el directo.');});};
