@@ -5,7 +5,7 @@ async function load(){
  const s=await api('admin');$('#login').hidden=true;$('#panel').hidden=false;
  $('#summary').textContent=`${s.items.length} premios · ${s.participants} personas · ${{open:'abierto',closed:'cerrado',drawing:'en curso',finished:'finalizado'}[s.phase]}`;
  $('#inventory textarea').value=s.items.map(i=>i.number+';'+i.label).join('\n');$('#inventory input').checked=s.repeats;
- $('#inventory').querySelectorAll('input,textarea,button').forEach(el=>el.disabled=s.phase!=='open');$('#close').disabled=s.phase!=='open';$('#start').disabled=s.phase!=='closed'||!s.participants||!s.items.length;
+ $('#inventory').querySelectorAll('input,textarea,button').forEach(el=>el.disabled=s.phase!=='open');$('#close').disabled=s.phase!=='open';$('#start').disabled=s.phase!=='closed'||!s.participants||!s.items.length;$('#reset').disabled=s.phase!=='finished';
  $('#people-form').querySelectorAll('textarea,button').forEach(el=>el.disabled=s.phase!=='open');
  $('#impact').textContent=s.repeats?'Repetición activada. Todos los premios tendrán ganador si hay participantes.':`${Math.max(0,s.items.length-s.participants)} premios quedarán sin adjudicar. ${Math.max(0,s.participants-s.items.length)} personas no recibirán premio.`;
  const canRemove=['open','closed'].includes(s.phase);
@@ -22,6 +22,7 @@ $('#inventory').onsubmit=e=>{e.preventDefault();run(async()=>{const f=new FormDa
 $('#people-form').onsubmit=e=>{e.preventDefault();run(async()=>{const textarea=e.currentTarget.elements.names;const names=textarea.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);await api('admin/addPeople',{names});textarea.value='';await load();message(names.length+' persona(s) añadida(s).');});};
 $('#close').onclick=()=>{if(confirm('¿Cerrar las inscripciones? Ya no se podrán añadir personas ni cambiar premios.'))run(async()=>{await api('admin/close',{});await load();message('Inscripciones cerradas.');});};
 $('#start').onclick=()=>{if(confirm('¿Iniciar el sorteo definitivo? No se podrá repetir ni modificar el reparto.'))run(async()=>{await api('admin/start',{});await load();message('Sorteo iniciado. Abre la página pública para seguir el directo.');});};
+$('#reset').onclick=()=>{if(confirm('Vas a borrar participantes, premios y resultados del sorteo terminado. Esta acción no se puede deshacer.')&&prompt('Escribe BORRAR para confirmar')==='BORRAR')run(async()=>{await api('admin/reset',{});await load();message('Sorteo borrado. Ya puedes crear uno nuevo.');});};
 $('#logout').onclick=()=>run(async()=>{await api('logout',{});location.reload();});
 
 const demoItems=['Experiencia sorpresa','Premio especial','Entrada doble','Kit de regalo','Plan para disfrutar'];
